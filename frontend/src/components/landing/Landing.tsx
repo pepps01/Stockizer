@@ -42,14 +42,11 @@ function Icon({ children, className = "h-5 w-5" }: { children: React.ReactNode; 
   );
 }
 
-function Logo({ light = false }: { light?: boolean }) {
+function Logo() {
   return (
     <span className="flex items-center gap-2.5">
       <BrandMark size={38} />
-      <span className="flex flex-col leading-none">
-        <span className="text-xl font-black tracking-tight">Stockiser</span>
-        <span className={`mt-0.5 text-[9px] font-bold uppercase tracking-[0.32em] ${light ? "text-white/60" : "text-[var(--l-forest)]"}`}>Evalucre Capital</span>
-      </span>
+      <span className="text-xl font-black leading-none tracking-tight">Stockiser</span>
     </span>
   );
 }
@@ -464,8 +461,8 @@ export function Landing() {
       <footer className="bg-[var(--l-forest)] text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <Logo light />
-            <p className="mt-4 max-w-xs text-sm text-white/60">Evalucre Capital&apos;s algebraic adviser. Stockiser recommends; it never places trades. Not investment advice.</p>
+            <Logo />
+            <p className="mt-4 max-w-xs text-sm text-white/60">Tickizer&apos;s algebraic adviser. Stockiser recommends; it never places trades. Not investment advice.</p>
           </div>
           {[
             ["Product", [["/markets", "Markets"], ["/selector", "Selector"], ["/optimizer", "Optimizer"], ["/adviser", "Adviser"]]],
@@ -488,7 +485,7 @@ export function Landing() {
         </div>
         <div className="border-t border-white/10">
           <p className="mx-auto max-w-7xl px-5 py-5 text-xs text-white/50 sm:px-8">
-            © {new Date().getFullYear()} Evalucre Capital. Prices marked “Simulated” are model-generated.
+            © {new Date().getFullYear()} Stockiser. Prices marked “Simulated” are model-generated.
           </p>
         </div>
       </footer>

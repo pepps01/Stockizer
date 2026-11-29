@@ -79,6 +79,10 @@ class IMarketBoard(ABC):
     @abstractmethod
     def warm(self, *, start: int = 0, count: int | None = None) -> int: ...
 
+    @abstractmethod
+    def invalidate(self) -> None:
+        """Drops all precomputed market responses."""
+
 
 class IAuthService(ABC):
     @abstractmethod

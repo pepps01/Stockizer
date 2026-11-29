@@ -51,6 +51,21 @@ class ICatalogRepository(ABC):
     def search(self, text: str, limit: int = 12) -> list: ...
 
 
+class IMarketSnapshotRepository(ABC):
+    """Precomputed market responses. Like the bar cache, writes commit at once:
+    a snapshot is independent of any business transaction."""
+
+    @abstractmethod
+    def get(self, key: str) -> tuple[datetime, dict] | None:
+        """(computed_at as naive UTC, payload), or None."""
+
+    @abstractmethod
+    def put(self, key: str, payload: dict) -> None: ...
+
+    @abstractmethod
+    def clear(self) -> None: ...
+
+
 class IBarRepository(ABC):
     @abstractmethod
     def coverage(self, ticker_ids: list[str]) -> dict[str, tuple[date, date]]: ...

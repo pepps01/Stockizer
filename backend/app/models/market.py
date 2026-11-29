@@ -1,5 +1,7 @@
 from urllib.parse import urlsplit
 
+from sqlalchemy.dialects import mysql
+
 from app.extensions import db
 from app.models.base import new_uuid, num, utcnow
 
@@ -139,3 +141,16 @@ class MarketData(db.Model):
             "close": num(self.close),
             "volume": num(self.volume),
         }
+
+
+class MarketSnapshot(db.Model):
+    """A market page's response (indices, movers, an exchange listing, ...)
+    as last computed by the cache warmer. Requests read it instead of
+    recomputing, and a freshly started server loads it from here."""
+
+    __tablename__ = "market_snapshots"
+
+    key = db.Column(db.String(160), primary_key=True)
+    payload = db.Column(db.Text().with_variant(mysql.LONGTEXT(), "mysql"), nullable=False)
+    computed_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+

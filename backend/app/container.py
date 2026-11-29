@@ -57,6 +57,7 @@ from app.repositories.pipeline_repositories import (
     SqlAlchemySignalRepository,
 )
 from app.repositories.unit_of_work import SqlAlchemyUnitOfWork
+from app.repositories.snapshot_repository import SqlAlchemyMarketSnapshotRepository
 from app.repositories.user_repository import SqlAlchemyUserRepository
 from app.services.account import AccountService
 from app.services.admin import AdminService
@@ -134,6 +135,7 @@ def build_container(config) -> Container:
     artifacts = LocalArtifactStore(config["ARTIFACT_DIR"], SqlAlchemyArtifactRepository(), uow)
     email = SendGridEmailService(api_key=config["SENDGRID_API_KEY"], email_from=config["EMAIL_FROM"], frontend_url=config["FRONTEND_URL"])
     styles = ExchangeRelativeStyleClassifier()
+    board = MarketBoard(catalog, market_data, TechnicalAnalyzer(), styles, SqlAlchemyMarketSnapshotRepository())
     selector = SelectorService(catalog, market_data, artifacts, SqlAlchemySelectorRunRepository(), uow, statistics,
                                RankingMetricRegistry.default(), styles)
 
@@ -145,7 +147,7 @@ def build_container(config) -> Container:
         strategies=strategies,
         push=push,
         market_data=market_data,
-        board=MarketBoard(catalog, market_data, TechnicalAnalyzer(), styles),
+        board=board,
         artifacts=artifacts,
         email=email,
         auth=AuthService(
@@ -168,6 +170,7 @@ def build_container(config) -> Container:
                                SqlAlchemyAssumptionRepository(), uow),
         admin=AdminService(
             SqlAlchemyAdminRepository(), users, catalog, push, uow,
+            board=board,
             market_data_mode=config["MARKET_DATA_MODE"],
             email_enabled=bool(config["SENDGRID_API_KEY"]),
             adviser_worker=bool(config.get("ADVISER_WORKER")),

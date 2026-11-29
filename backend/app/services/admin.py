@@ -5,7 +5,7 @@ admin_actions audit trail."""
 from datetime import timedelta
 
 from app.contracts.repositories import ICatalogRepository, IAdminRepository, IUnitOfWork, IUserRepository
-from app.contracts.services import IAdminService, IPushService
+from app.contracts.services import IAdminService, IMarketBoard, IPushService
 from app.domain.errors import ConflictError, NotFoundError, ValidationError
 from app.models import AdminAction
 from app.models.base import iso, utcnow
@@ -24,6 +24,7 @@ class AdminService(IAdminService):
         push: IPushService,
         uow: IUnitOfWork,
         *,
+        board: IMarketBoard | None = None,
         market_data_mode: str,
         email_enabled: bool,
         adviser_worker: bool,
@@ -33,6 +34,7 @@ class AdminService(IAdminService):
         self._catalog = catalog
         self._push = push
         self._uow = uow
+        self._board = board
         self._system = {"market_data_mode": market_data_mode, "email_enabled": email_enabled, "adviser_worker": adviser_worker}
 
     # ---- overview ------------------------------------------------------------------------
@@ -140,6 +142,8 @@ class AdminService(IAdminService):
         ticker.active = active
         self._audit(admin_id, "ticker.active", "ticker", ticker.symbol, {"before": before, "after": active})
         self._uow.commit()
+        if self._board is not None:
+            self._board.invalidate()  # market pages must stop (or start) listing it now
         return {**ticker.to_dict(), "active": active}
 
     # ---- audit ---------------------------------------------------------------------------

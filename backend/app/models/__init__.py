@@ -1,4 +1,4 @@
-from app.models.market import Country, Exchange, MarketData, Ticker
+from app.models.market import Country, Exchange, MarketData, MarketSnapshot, Ticker
 from app.models.pipeline import (
     AdviserSession,
     Artifact,
@@ -19,6 +19,7 @@ __all__ = [
     "DeviceToken",
     "Exchange",
     "MarketData",
+    "MarketSnapshot",
     "OptimalParameter",
     "OptimizerRun",
     "SelectorResult",

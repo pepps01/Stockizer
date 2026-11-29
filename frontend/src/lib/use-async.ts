@@ -1,6 +1,6 @@
 "use client";
 
-import { DependencyList, useCallback, useEffect, useState } from "react";
+import { DependencyList, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
 
 export interface AsyncState<T> {
@@ -20,13 +20,23 @@ interface Settled<T> {
  * Runs `load` whenever `deps` change (deps must be primitives). `load` may
  * return null to skip. Previous data stays visible while a new request is in
  * flight; `loading` is derived from whether the current deps have settled.
+ *
+ * `initial` (e.g. data the server rendered the page with) is shown at once for
+ * the first deps without fetching again; later deps changes and reload() fetch.
  */
-export function useAsync<T>(load: () => Promise<T> | null, deps: DependencyList): AsyncState<T> {
+export function useAsync<T>(load: () => Promise<T> | null, deps: DependencyList, initial?: T | null): AsyncState<T> {
   const [version, setVersion] = useState(0);
   const key = JSON.stringify([...deps, version]);
-  const [settled, setSettled] = useState<Settled<T>>({ key: "", data: null, error: null });
+  const [settled, setSettled] = useState<Settled<T>>(() =>
+    initial != null ? { key, data: initial, error: null } : { key: "", data: null, error: null },
+  );
+  const seededKey = useRef<string | null>(initial != null ? key : null);
 
   useEffect(() => {
+    if (seededKey.current === key) {
+      seededKey.current = null; // already have this data from the server
+      return;
+    }
     let cancelled = false;
     const request = load() ?? Promise.resolve(null);
     request

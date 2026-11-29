@@ -77,7 +77,11 @@ class IMarketBoard(ABC):
     def history(self, symbol: str, range_key: str) -> dict: ...
 
     @abstractmethod
-    def warm(self) -> None: ...
+    def warm(self, *, start: int = 0, count: int | None = None) -> int: ...
+
+    @abstractmethod
+    def invalidate(self) -> None:
+        """Drops all precomputed market responses."""
 
 
 class IAuthService(ABC):

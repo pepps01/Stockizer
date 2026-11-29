@@ -28,6 +28,10 @@ class _MarketsScreenState extends State<MarketsScreen> {
   late Future<List<MarketRow>> _indices;
   late Future<Movers> _movers;
   late Future<List<Exchange>> _exchanges;
+  // What this phone last loaded, shown at once while the fresh data arrives.
+  late Future<List<MarketRow>?> _savedIndices;
+  late Future<Movers?> _savedMovers;
+  late Future<List<Exchange>?> _savedExchanges;
 
   @override
   void initState() {
@@ -37,6 +41,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
 
   void _load() {
     final api = context.read<ApiClient>();
+    _savedIndices = api.savedIndices(country: _country);
+    _savedMovers = api.savedMovers(country: _country, limit: 6);
+    _savedExchanges = api.savedExchanges(country: _country);
     _indices = api.indices(country: _country);
     _movers = api.movers(country: _country, limit: 6);
     _exchanges = api.exchanges(country: _country);
@@ -100,8 +107,9 @@ class _MarketsScreenState extends State<MarketsScreen> {
                   ),
                 ),
                 SectionHeader(_country == null ? 'Major world indices' : 'Indices'),
-                AsyncView<List<MarketRow>>(
-                  future: _indices,
+                CachedView<List<MarketRow>>(
+                  saved: _savedIndices,
+                  fresh: _indices,
                   onRetry: () => setState(_load),
                   builder: (context, rows) => rows.isEmpty
                       ? const SectionCard(
@@ -118,14 +126,16 @@ class _MarketsScreenState extends State<MarketsScreen> {
                         ),
                 ),
                 const SectionHeader('Movers'),
-                AsyncView<Movers>(
-                  future: _movers,
+                CachedView<Movers>(
+                  saved: _savedMovers,
+                  fresh: _movers,
                   onRetry: () => setState(_load),
                   builder: (context, movers) => MoversBoard(movers: movers),
                 ),
                 const SectionHeader('Exchanges', subtitle: 'Tap an exchange to browse its tickers and rank them with the Selector.'),
-                AsyncView<List<Exchange>>(
-                  future: _exchanges,
+                CachedView<List<Exchange>>(
+                  saved: _savedExchanges,
+                  fresh: _exchanges,
                   onRetry: () => setState(_load),
                   // Keyed by country so picking another country starts on page 1.
                   builder: (context, exchanges) => PagedExchanges(key: ValueKey(_country), exchanges: exchanges),

@@ -22,7 +22,9 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.border)),
+      ),
       padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,6 +243,81 @@ class AsyncView<T> extends StatelessWidget {
   }
 }
 
+/// Like [AsyncView], but shows [saved] (the copy kept on the device) straight
+/// away while [fresh] loads, with a quiet "Updating…" line. If the refresh
+/// fails the saved copy stays, with a note and a retry; without a saved copy it
+/// behaves exactly like [AsyncView].
+class CachedView<T> extends StatelessWidget {
+  const CachedView({super.key, required this.saved, required this.fresh, required this.builder, this.loading, this.onRetry});
+
+  final Future<T?> saved;
+  final Future<T> fresh;
+  final Widget Function(BuildContext context, T data) builder;
+  final Widget? loading;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<T>(
+      future: fresh,
+      builder: (context, freshSnap) {
+        if (freshSnap.hasData) return builder(context, freshSnap.data as T);
+        return FutureBuilder<T?>(
+          future: saved,
+          builder: (context, savedSnap) {
+            final copy = savedSnap.data;
+            if (copy == null) {
+              if (freshSnap.hasError) return ErrorNote(errorMessage(freshSnap.error), onRetry: onRetry);
+              if (savedSnap.connectionState != ConnectionState.done || freshSnap.connectionState != ConnectionState.done) {
+                return loading ?? const SkeletonList();
+              }
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SavedCopyNote(failed: freshSnap.hasError, onRetry: onRetry),
+                if (copy != null) builder(context, copy),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _SavedCopyNote extends StatelessWidget {
+  const _SavedCopyNote({required this.failed, this.onRetry});
+
+  final bool failed;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final style = TextStyle(fontSize: 12, color: p.mutedForeground);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          if (failed)
+            Icon(Icons.cloud_off_rounded, size: 14, color: p.mutedForeground)
+          else
+            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.6, color: p.mutedForeground)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(failed ? 'Couldn’t refresh · showing saved data' : 'Updating…', style: style)),
+          if (failed && onRetry != null)
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: p.foreground),
+              child: const Text('Retry'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Label above a form control.
 class LabeledField extends StatelessWidget {
   const LabeledField({super.key, required this.label, required this.child, this.hint});
@@ -341,10 +418,7 @@ class Segmented<T> extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: option == value ? p.ink : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                  decoration: BoxDecoration(color: option == value ? p.ink : Colors.transparent, borderRadius: BorderRadius.circular(999)),
                   child: Text(
                     label,
                     style: TextStyle(

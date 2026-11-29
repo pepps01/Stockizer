@@ -256,7 +256,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Stockiser · Evalucre Capital\nAPI ${context.read<ApiClient>().baseUrl}',
+                'Stockiser\nAPI ${context.read<ApiClient>().baseUrl}',
                 style: TextStyle(fontSize: 11.5, color: p.mutedForeground, height: 1.5),
               ),
             ],

@@ -10,6 +10,7 @@ import '../models/financials.dart';
 import '../models/selector_result.dart';
 import '../models/strategy.dart';
 import '../models/user.dart';
+import 'response_cache.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -25,10 +26,14 @@ class ApiException implements Exception {
 /// Typed client for the Stockiser REST API — the Dart twin of
 /// frontend/src/lib/api.ts. Every call returns parsed models.
 class ApiClient {
-  ApiClient({String? baseUrl, http.Client? httpClient}) : baseUrl = baseUrl ?? defaultBaseUrl, _http = httpClient ?? http.Client();
+  ApiClient({String? baseUrl, http.Client? httpClient, ResponseCache? cache})
+    : baseUrl = baseUrl ?? defaultBaseUrl,
+      _http = httpClient ?? http.Client(),
+      _cache = cache ?? ResponseCache();
 
   final String baseUrl;
   final http.Client _http;
+  final ResponseCache _cache;
 
   static final String _platform = kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : (Platform.isAndroid ? 'android' : 'other'));
 
@@ -148,15 +153,49 @@ class ApiClient {
   Future<List<Country>> countries() async => listOf((await _get('/api/countries'))['countries'], Country.fromJson);
 
   Future<List<Exchange>> exchanges({String? country}) async =>
-      listOf((await _get('/api/exchanges${_query({'country': country})}'))['exchanges'], Exchange.fromJson);
+      listOf((await _getSaving(_exchangesPath(country)))['exchanges'], Exchange.fromJson);
+
+  /// The exchanges last loaded on this device (null if never), for an instant first paint.
+  Future<List<Exchange>?> savedExchanges({String? country}) =>
+      _saved(_exchangesPath(country), (json) => listOf(json['exchanges'], Exchange.fromJson));
+
+  String _exchangesPath(String? country) => '/api/exchanges${_query({'country': country})}';
 
   Future<ExchangeListing> exchange(String code) async => ExchangeListing.fromJson(await _get('/api/exchanges/${_seg(code)}'));
 
   Future<List<MarketRow>> indices({String? country}) async =>
-      listOf((await _get('/api/indices${_query({'country': country})}'))['indices'], MarketRow.fromJson);
+      listOf((await _getSaving(_indicesPath(country)))['indices'], MarketRow.fromJson);
+
+  Future<List<MarketRow>?> savedIndices({String? country}) =>
+      _saved(_indicesPath(country), (json) => listOf(json['indices'], MarketRow.fromJson));
+
+  String _indicesPath(String? country) => '/api/indices${_query({'country': country})}';
 
   Future<Movers> movers({String? country, String? exchange, int? limit}) async =>
-      Movers.fromJson(await _get('/api/movers${_query({'country': country, 'exchange': exchange, 'limit': limit})}'));
+      Movers.fromJson(await _getSaving(_moversPath(country, exchange, limit)));
+
+  Future<Movers?> savedMovers({String? country, String? exchange, int? limit}) =>
+      _saved(_moversPath(country, exchange, limit), Movers.fromJson);
+
+  String _moversPath(String? country, String? exchange, int? limit) =>
+      '/api/movers${_query({'country': country, 'exchange': exchange, 'limit': limit})}';
+
+  /// GET that also keeps the response on the device for [_saved].
+  Future<Json> _getSaving(String path) async {
+    final json = await _get(path);
+    unawaited(_cache.write(path, json));
+    return json;
+  }
+
+  Future<T?> _saved<T>(String path, T Function(Json json) parse) async {
+    final entry = await _cache.read(path);
+    if (entry == null || entry.$1 is! Map) return null;
+    try {
+      return parse(Map<String, dynamic>.from(entry.$1 as Map));
+    } catch (_) {
+      return null; // saved by an older app version with a different shape
+    }
+  }
 
   Future<List<TickerInfo>> search(String text) async =>
       listOf((await _get('/api/search${_query({'q': text})}'))['results'], TickerInfo.fromJson);

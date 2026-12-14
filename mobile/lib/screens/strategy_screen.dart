@@ -420,8 +420,10 @@ class _StepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final done = progress.done(stage);
-    final current = progress.next == stage;
-    final locked = !done && !current && stage.index > (progress.next?.index ?? 3);
+    // Optimizer and Adviser need the Investor plan; a Free account sees them locked.
+    final planLocked = !_hasPlanAccess(context, stage);
+    final current = progress.next == stage && !planLocked;
+    final locked = planLocked || (!done && !current && stage.index > (progress.next?.index ?? 3));
     final (title, _) = _titles[stage]!;
 
     final marker = Container(
@@ -458,7 +460,7 @@ class _StepCard extends StatelessWidget {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: locked ? p.mutedForeground : p.foreground),
               ),
               Text(
-                _status(stage, progress),
+                planLocked ? 'Investor plan · ask an admin for access' : _status(stage, progress),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12.5, color: p.mutedForeground),
@@ -804,11 +806,63 @@ class _StagePage extends StatelessWidget {
           ],
         ),
       ),
-      body: switch (stage) {
-        StrategyStage.selector => const SelectorScreen(),
-        StrategyStage.optimizer => const OptimizerScreen(),
-        StrategyStage.adviser => const AdviserScreen(),
-      },
+      body: !_hasPlanAccess(context, stage)
+          ? _InvestorPlanRequired(tool: tool)
+          : switch (stage) {
+              StrategyStage.selector => const SelectorScreen(),
+              StrategyStage.optimizer => const OptimizerScreen(),
+              StrategyStage.adviser => const AdviserScreen(),
+            },
+    );
+  }
+}
+
+/// Selector is open to everyone; the Optimizer and Adviser follow the account's plan.
+bool _hasPlanAccess(BuildContext context, StrategyStage stage) {
+  final user = context.watch<AuthProvider>().user;
+  return switch (stage) {
+    StrategyStage.selector => true,
+    StrategyStage.optimizer => user?.can('optimizer') ?? true,
+    StrategyStage.adviser => user?.can('adviser') ?? true,
+  };
+}
+
+/// Shown on the Optimizer and Adviser pages to a Free account.
+class _InvestorPlanRequired extends StatelessWidget {
+  const _InvestorPlanRequired({required this.tool});
+
+  final String tool;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 28, 22, 40),
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.surfaceMuted, shape: BoxShape.circle),
+          child: Icon(Icons.lock_outline_rounded, color: p.foreground),
+        ),
+        const SizedBox(height: 18),
+        Text('INVESTOR PLAN', style: labelCaps(p)),
+        const SizedBox(height: 6),
+        Text('$tool is part of the Investor plan', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.2)),
+        const SizedBox(height: 10),
+        Text(
+          'Your account is on the Free plan, which includes the markets and the Selector. '
+          'An administrator can switch your account to the Investor plan to tune strategies and get live buy, hold and sell calls.',
+          style: TextStyle(fontSize: 14.5, height: 1.5, color: p.mutedForeground),
+        ),
+        const SizedBox(height: 22),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          child: const Text('Back to Strategy'),
+        ),
+      ],
     );
   }
 }

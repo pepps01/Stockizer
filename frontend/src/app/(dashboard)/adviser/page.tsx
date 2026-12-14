@@ -14,7 +14,7 @@ import { Card, EmptyState, ErrorNote, Field, PageHeader, PageShell } from "@/com
 const ROW_TONE: Record<SignalType, string> = { BUY: "border-l-gain", SELL: "border-l-loss", HOLD: "border-l-hold" };
 
 export default function AdviserPage() {
-  return <RequireAuth feature="Adviser">{(token) => <Adviser token={token} />}</RequireAuth>;
+  return <RequireAuth feature="Adviser" plan="adviser">{(token) => <Adviser token={token} />}</RequireAuth>;
 }
 
 function Adviser({ token }: { token: string }) {

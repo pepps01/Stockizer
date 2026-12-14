@@ -85,8 +85,9 @@ class DemoUserFactory:
         """Creates the verified demo account; returns False if it already exists."""
         if self._users.get_by_email(self.EMAIL):
             return False
-        self._users.create(first_name="Demo", last_name="Trader", email=self.EMAIL,
-                           password_hash=generate_password_hash(self.PASSWORD), is_verified=True)
+        demo = self._users.create(first_name="Demo", last_name="Trader", email=self.EMAIL,
+                                  password_hash=generate_password_hash(self.PASSWORD), is_verified=True)
+        demo.plan = "investor"  # the demo shows every part of the app
         self._uow.commit()
         return True
 
@@ -131,6 +132,22 @@ def register_cli(app: Flask, container) -> None:
         user.is_admin, user.is_active, user.is_verified = True, True, True
         container.uow.commit()
         click.echo(f"Admin ready: {email}")
+
+    @app.cli.command("create-user")
+    @click.argument("email")
+    @click.option("--password", required=True)
+    @click.option("--plan", type=click.Choice(["free", "investor"]), default="free", show_default=True)
+    @click.option("--first-name", default="Test")
+    @click.option("--last-name", default="Investor")
+    def create_user(email: str, password: str, plan: str, first_name: str, last_name: str):
+        """Creates a verified account on the given plan (e.g. a Free test account)."""
+        if container.users.get_by_email(email):
+            raise click.ClickException(f"{email} already exists")
+        user = container.users.create(first_name=first_name, last_name=last_name, email=email,
+                                      password_hash=generate_password_hash(password), is_verified=True)
+        user.plan = plan
+        container.uow.commit()
+        click.echo(f"Created {email} on the {plan} plan")
 
     @app.cli.command("fetch-logos")
     @click.option("--refresh", is_flag=True, help="Look up every Yahoo stock again, not only those without a website.")

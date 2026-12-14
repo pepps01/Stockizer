@@ -31,6 +31,28 @@ export default function AdminUsersPage() {
     }
   };
 
+  const setPlan = async (u: AdminUser, plan: "free" | "investor") => {
+    const name = `${u.first_name} ${u.last_name}`;
+    let expires: string | null = null;
+    if (plan === "investor") {
+      const answer = window.prompt(
+        `Give ${name} the Investor plan (Optimizer and Adviser).\n\nEnd date (YYYY-MM-DD), or leave blank for no end date:`,
+        "",
+      );
+      if (answer === null) return;
+      expires = answer.trim() || null;
+    } else if (!window.confirm(`Move ${name} to the Free plan? They keep the Selector; the Optimizer and Adviser close. Running Adviser sessions keep going.`)) {
+      return;
+    }
+    setError(null);
+    try {
+      await api.adminUpdateUser(token!, u.id, plan === "investor" ? { plan, plan_expires_at: expires } : { plan });
+      list.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
   const data = list.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
 
@@ -56,12 +78,13 @@ export default function AdminUsersPage() {
         <EmptyState title="No accounts match">Try another name or email.</EmptyState>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-sm">
+          <table className="w-full min-w-[1080px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="py-2 pr-3 font-normal">Account</th>
                 <th className="py-2 pr-3 font-normal">Joined</th>
                 <th className="py-2 pr-3 font-normal">Status</th>
+                <th className="py-2 pr-3 font-normal">Plan</th>
                 <th className="py-2 pr-3 font-normal">Last seen</th>
                 <th className="py-2 pr-3 text-right font-normal">Selector</th>
                 <th className="py-2 pr-3 text-right font-normal">Optimizer</th>
@@ -91,6 +114,15 @@ export default function AdminUsersPage() {
                       </span>
                     </td>
                     <td className="py-3 pr-3">
+                      {u.plan === "investor" ? <Tag tone="gain">Investor</Tag> : <Tag>Free</Tag>}
+                      {u.plan === "investor" && (
+                        <span className="tabular block text-xs text-muted-foreground">
+                          {u.plan_expires_at ? `until ${u.plan_expires_at.slice(0, 10)}` : "no end date"}
+                        </span>
+                      )}
+                      {u.is_admin && u.plan !== "investor" && <span className="block text-xs text-muted-foreground">full access as admin</span>}
+                    </td>
+                    <td className="py-3 pr-3">
                       {u.access?.last_ip ? (
                         <>
                           <span className="tabular block font-mono text-xs">{u.access.last_ip}</span>
@@ -114,6 +146,9 @@ export default function AdminUsersPage() {
                     <td className="py-3 text-right">
                       <span className="inline-flex flex-wrap justify-end gap-1">
                         {!u.is_verified && <RowAction onClick={() => change(u, "is_verified", true)}>Verify</RowAction>}
+                        <RowAction onClick={() => setPlan(u, u.plan === "investor" ? "free" : "investor")}>
+                          {u.plan === "investor" ? "Make Free" : "Make Investor"}
+                        </RowAction>
                         <RowAction
                           disabled={self}
                           onClick={() =>
@@ -141,7 +176,7 @@ export default function AdminUsersPage() {
                   </tr>
                   {openId === u.id && (
                     <tr className="border-b border-border bg-muted/40">
-                      <td colSpan={8} className="px-3 py-4">
+                      <td colSpan={9} className="px-3 py-4">
                         <AccessHistory token={token!} user={u} />
                       </td>
                     </tr>

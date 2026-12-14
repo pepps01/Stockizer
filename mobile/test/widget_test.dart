@@ -55,10 +55,12 @@ final _index = MarketRow.fromJson({
 
 /// Canned API: a verified user whose login fails unless the password is right.
 class FakeApi extends ApiClient {
-  FakeApi() : super(baseUrl: 'http://test');
+  FakeApi({this.user = _user}) : super(baseUrl: 'http://test');
+
+  final Map<String, dynamic> user;
 
   @override
-  Future<User> getMe(String token) async => User.fromJson(_user);
+  Future<User> getMe(String token) async => User.fromJson(user);
 
   @override
   Future<(String, User)> login(String email, String password) async {
@@ -138,10 +140,15 @@ class OfflineRealtime extends RealtimeClient {
   void setToken(String? token) {}
 }
 
-Widget _app() => StockiserApp(api: FakeApi(), realtime: OfflineRealtime(), push: const NoopPushService(), minSplash: Duration.zero);
+Widget _app({Map<String, dynamic> user = _user}) => StockiserApp(
+  api: FakeApi(user: user),
+  realtime: OfflineRealtime(),
+  push: const NoopPushService(),
+  minSplash: Duration.zero,
+);
 
-Future<void> _boot(WidgetTester tester) async {
-  await tester.pumpWidget(_app());
+Future<void> _boot(WidgetTester tester, {Map<String, dynamic> user = _user}) async {
+  await tester.pumpWidget(_app(user: user));
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -238,6 +245,34 @@ void main() {
     }
     expect(find.text('STEP 1 OF 3 · SELECTOR'), findsOneWidget);
     expect(find.text('CONFIGURE'), findsOneWidget);
+  });
+
+  testWidgets('A Free account sees the Optimizer and Adviser locked behind the Investor plan', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'algizer_onboarding_seen': true, 'algizer_token': 'jwt'});
+    await _boot(
+      tester,
+      user: {
+        ..._user,
+        'plan': 'free',
+        'features': {'selector': true, 'optimizer': false, 'adviser': false},
+      },
+    );
+
+    await tester.tap(find.text('Strategy'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Investor plan · ask an admin for access'), findsNWidgets(2));
+    expect(find.text('Rank an exchange'), findsOneWidget); // the Selector stays open
+
+    await tester.tap(find.text('Tune the signal'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Optimize is part of the Investor plan'), findsOneWidget);
   });
 
   group('helpers', () {

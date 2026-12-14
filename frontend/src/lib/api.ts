@@ -29,7 +29,10 @@ import type {
   TickerInfo,
   User,
   UserActionRecord,
-  UserActionType, AdminAccessEntry } from "./types";
+  UserActionType,
+  AdminAccessEntry,
+  UserPlan,
+} from "./types";
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -189,7 +192,11 @@ export class ApiClient {
     );
   adminUserAccess = (token: string, id: string) =>
     this.request<{ access: AdminAccessEntry[] }>(`/api/admin/users/${id}/access`, { token });
-  adminUpdateUser = (token: string, id: string, changes: Partial<Record<"is_admin" | "is_active" | "is_verified", boolean>>) =>
+  adminUpdateUser = (
+    token: string,
+    id: string,
+    changes: Partial<Record<"is_admin" | "is_active" | "is_verified", boolean>> & { plan?: UserPlan; plan_expires_at?: string | null },
+  ) =>
     this.patch<{ user: User }>(`/api/admin/users/${id}`, changes, token);
   adminSessions = (token: string, status: string) =>
     this.request<{ sessions: (AdviserSession & { user_email: string })[] }>(`/api/admin/sessions${status ? `?status=${status}` : ""}`, { token });

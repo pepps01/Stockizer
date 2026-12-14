@@ -32,7 +32,7 @@ function isoYearsAgo(years: number) {
 
 export default function OptimizerPage({ searchParams }: { searchParams: Promise<{ selector_run?: string; symbol?: string }> }) {
   const params = use(searchParams);
-  return <RequireAuth feature="Optimizer">{(token) => <Optimizer token={token} initialRun={params.selector_run} initialSymbol={params.symbol} />}</RequireAuth>;
+  return <RequireAuth feature="Optimizer" plan="optimizer">{(token) => <Optimizer token={token} initialRun={params.selector_run} initialSymbol={params.symbol} />}</RequireAuth>;
 }
 
 function Optimizer({ token, initialRun, initialSymbol }: { token: string; initialRun?: string; initialSymbol?: string }) {

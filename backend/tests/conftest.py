@@ -37,7 +37,7 @@ def auth_headers(app, client, container):
             first_name="Test",
             last_name="Trader",
             is_verified=True,
-        )
+        ).plan = "investor"  # the shared test investor uses every part of the app
         container.uow.commit()
     token = client.post("/api/auth/login", json={"email": "trader@example.com", "password": "supersecret"}).get_json()["access_token"]
     return {"Authorization": f"Bearer {token}"}

@@ -79,6 +79,7 @@ class Controller(ABC):
         methods=("GET",),
         auth: bool = False,
         admin: bool = False,
+        investor: bool = False,
         limit: str | None = None,
         exempt: bool = False,
     ) -> None:
@@ -89,7 +90,9 @@ class Controller(ABC):
             func = limiter.exempt(func)
         if admin:
             func = self._admin_only(func)
-        if auth or admin:
+        if investor:
+            func = self._investor_only(func)
+        if auth or admin or investor:
             func = jwt_required()(func)
         self.blueprint.add_url_rule(rule, endpoint=view.__name__, view_func=func, methods=list(methods))
 
@@ -103,6 +106,20 @@ class Controller(ABC):
             user = get_current_user()
             if user is None or not user.is_admin:
                 raise ForbiddenError("Admins only")
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    @staticmethod
+    def _investor_only(func: Callable) -> Callable:
+        """The Optimizer and Adviser need the Investor plan (or admin rights),
+        read from the database on every request like admin rights."""
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            user = get_current_user()
+            if user is None or not user.has_investor_access:
+                raise ForbiddenError("This is part of the Investor plan. Ask an admin to give your account access.")
             return func(*args, **kwargs)
 
         return wrapper

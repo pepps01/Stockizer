@@ -174,9 +174,9 @@ class OptimizerController(Controller):
 
     def register_routes(self) -> None:
         self.route("/options", self.options)
-        self.route("/runs", self.create_runs, methods=["POST"], auth=True, limit="10 per minute")
-        self.route("/runs", self.list_runs, auth=True)
-        self.route("/runs/<run_id>", self.get_run, auth=True)
+        self.route("/runs", self.create_runs, methods=["POST"], investor=True, limit="10 per minute")
+        self.route("/runs", self.list_runs, investor=True)
+        self.route("/runs/<run_id>", self.get_run, investor=True)
 
     def options(self):
         return self.ok(self._optimizer.options())
@@ -233,9 +233,9 @@ class AdviserController(Controller):
 
     def register_routes(self) -> None:
         self.route("/sessions", self.list_sessions, auth=True)
-        self.route("/sessions", self.create_session, methods=["POST"], auth=True, limit="30 per minute")
-        self.route("/sessions/<session_id>", self.update_session, methods=["PATCH"], auth=True)
-        self.route("/sessions/<session_id>/evaluate", self.evaluate_session, methods=["POST"], auth=True, limit="30 per minute")
+        self.route("/sessions", self.create_session, methods=["POST"], investor=True, limit="30 per minute")
+        self.route("/sessions/<session_id>", self.update_session, methods=["PATCH"], investor=True)
+        self.route("/sessions/<session_id>/evaluate", self.evaluate_session, methods=["POST"], investor=True, limit="30 per minute")
         self.route("/signals", self.list_signals, auth=True)
 
     def list_sessions(self):

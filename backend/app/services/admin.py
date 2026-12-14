@@ -2,7 +2,7 @@
 offered, and the switches to manage them. Every change is written to the
 admin_actions audit trail."""
 
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 
 from app.contracts.repositories import ICatalogRepository, IAdminRepository, IUnitOfWork, IUserRepository
 from app.contracts.services import IAdminService, IMarketBoard, IPushService
@@ -10,11 +10,13 @@ from app.domain.errors import ConflictError, NotFoundError, ValidationError
 from app.models import AdminAction
 from app.models.base import iso, utcnow
 from app.models.pipeline import SESSION_STATUSES
+from app.models.user import PLANS
 
 
 class AdminService(IAdminService):
     MAX_PAGE_SIZE = 100
     USER_FLAGS = ("is_admin", "is_active", "is_verified")
+    PLAN_FIELDS = ("plan", "plan_expires_at")
 
     def __init__(
         self,
@@ -78,25 +80,52 @@ class AdminService(IAdminService):
         user = self._users.get_by_id(user_id)
         if user is None:
             raise NotFoundError("User not found")
-        unknown = set(changes) - set(self.USER_FLAGS)
+        unknown = set(changes) - set(self.USER_FLAGS) - set(self.PLAN_FIELDS)
         if unknown:
-            raise ValidationError(f"Only {', '.join(self.USER_FLAGS)} can be changed")
-        if any(not isinstance(v, bool) for v in changes.values()):
+            raise ValidationError(f"Only {', '.join((*self.USER_FLAGS, *self.PLAN_FIELDS))} can be changed")
+        if any(not isinstance(changes[f], bool) for f in self.USER_FLAGS if f in changes):
             raise ValidationError("Values must be true or false")
+        changes = self._plan_changes(changes)
         if user_id == admin_id and (changes.get("is_admin") is False or changes.get("is_active") is False):
             raise ValidationError("You can't remove your own admin access or disable your own account")
         losing_admin = user.is_admin and user.is_active and (changes.get("is_admin") is False or changes.get("is_active") is False)
         if losing_admin and self._admin.count_admins() <= 1:
             raise ConflictError("Stockiser needs at least one active admin")
 
-        before = {flag: bool(getattr(user, flag)) for flag in changes}
+        before = {field: self._audit_value(getattr(user, field)) for field in changes}
         self._users.update(user_id, **changes)
         stopped = 0
         if changes.get("is_active") is False:
             stopped = self._admin.stop_sessions_for_user(user_id, utcnow())
-        self._audit(admin_id, "user.update", "user", user_id, {"email": user.email, "before": before, "after": changes, "sessions_stopped": stopped})
+        self._audit(admin_id, "user.update", "user", user_id, {"email": user.email, "before": before, "after": {k: self._audit_value(v) for k, v in changes.items()}, "sessions_stopped": stopped})
         self._uow.commit()
         return user.to_dict()
+
+    @staticmethod
+    def _plan_changes(changes: dict) -> dict:
+        """plan: "free" | "investor"; plan_expires_at: "YYYY-MM-DD" (end of that
+        day, UTC) or null for no expiry. Moving to Free clears the expiry."""
+        out = dict(changes)
+        if "plan" in out and out["plan"] not in PLANS:
+            raise ValidationError(f"plan must be one of {', '.join(PLANS)}")
+        if "plan_expires_at" in out:
+            raw = out["plan_expires_at"]
+            if raw in (None, ""):
+                out["plan_expires_at"] = None
+            else:
+                try:
+                    out["plan_expires_at"] = datetime.combine(date.fromisoformat(str(raw)[:10]), time(23, 59, 59))
+                except ValueError:
+                    raise ValidationError("plan_expires_at must be a date (YYYY-MM-DD) or null") from None
+        if out.get("plan") == "free":
+            out["plan_expires_at"] = None
+        return out
+
+    @staticmethod
+    def _audit_value(value):
+        if isinstance(value, datetime):
+            return value.date().isoformat()
+        return bool(value) if isinstance(value, bool) else value
 
     # ---- adviser sessions ----------------------------------------------------------------
 

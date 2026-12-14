@@ -20,7 +20,14 @@ export interface User {
   alert_channels: AlertChannel[];
   default_exchange: string | null;
   created_at: string;
+  /** Free: markets and the Selector. Investor (granted by an admin) adds the Optimizer and Adviser. */
+  plan?: UserPlan;
+  plan_expires_at?: string | null;
+  features?: Record<PlanFeature, boolean>;
 }
+
+export type UserPlan = "free" | "investor";
+export type PlanFeature = "selector" | "optimizer" | "adviser";
 
 export interface Country {
   code: string;

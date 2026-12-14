@@ -5,6 +5,8 @@ RISK_PROFILES = ("conservative", "moderate", "aggressive")
 ALERT_CHANNELS = ("in_app", "email", "push")
 DEVICE_PLATFORMS = ("android", "ios", "web")
 ACCESS_EVENTS = ("register", "login", "resume")
+# Free: markets, Selector, watchlist. Investor adds the Optimizer and the Adviser.
+PLANS = ("free", "investor")
 USER_ACTIONS = ("hold", "buy", "sell", "view")
 STANCES = ("buy", "hold", "sell")
 
@@ -30,8 +32,18 @@ class User(db.Model):
     signup_ip = db.Column(db.String(45))
     last_ip = db.Column(db.String(45))
     last_seen_at = db.Column(db.DateTime)
+    # Plan, granted by an admin. An Investor plan with an expiry lapses to Free after it.
+    plan = db.Column(db.Enum(*PLANS, name="user_plan"), nullable=False, default="free", server_default="free")
+    plan_expires_at = db.Column(db.DateTime)
 
     default_exchange = db.relationship("Exchange")
+
+    @property
+    def has_investor_access(self) -> bool:
+        """Optimizer and Adviser: admins always; investors until their plan expires."""
+        if self.is_admin:
+            return True
+        return self.plan == "investor" and (self.plan_expires_at is None or self.plan_expires_at > utcnow())
 
     def to_dict(self) -> dict:
         return {
@@ -46,6 +58,9 @@ class User(db.Model):
             "alert_channels": self.alert_channels or [],
             "default_exchange": self.default_exchange.code if self.default_exchange else None,
             "created_at": iso(self.created_at),
+            "plan": self.plan or "free",
+            "plan_expires_at": iso(self.plan_expires_at),
+            "features": {"selector": True, "optimizer": self.has_investor_access, "adviser": self.has_investor_access},
         }
 
 
